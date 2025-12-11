@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Merry Christmas, My Love</title>
+    <title>给小可爱的专属礼物 🎄</title>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #0f172a; /* 深夜蓝背景 */
+            color: #fff;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 场景容器 */
+        #app { position: relative; width: 100vw; min-height: 100vh; }
+
+        /* SCENE 1: 礼物盒 (居中显示) */
+        .scene-box {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            position: relative;
+        }
+
+        /* 礼物盒样式 - 用纯CSS画一个发光的盒子 */
+        .gift-box {
+            font-size: 80px;
+            cursor: pointer;
+            animation: float 3s ease-in-out infinite;
+            filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.6));
+            transition: transform 0.3s;
+        }
+        .gift-box:active { transform: scale(0.9); }
+
+        .click-hint {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #cbd5e1;
+            opacity: 0.8;
+            animation: pulse 2s infinite;
+        }
+
+        /* SCENE 2: 照片墙 */
+        .scene-gallery {
+            padding: 20px;
+            padding-bottom: 100px;
+            opacity: 0; /* 初始隐藏 */
+            display: none; /* 初始不占位 */
+        }
+
+        .photo-card {
+            background: #fff;
+            padding: 10px 10px 25px 10px; /* 拍立得风格底部留白 */
+            margin-bottom: 30px;
+            border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: translateY(30px); /* 初始下沉，用于动画 */
+            opacity: 0;
+        }
+
+        .photo-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 2px;
+            display: block;
+        }
+
+        .photo-card p {
+            color: #333;
+            text-align: center;
+            margin-top: 10px;
+            font-family: 'Caveat', cursive, serif; /* 手写体风格 */
+            font-size: 1.1rem;
+        }
+
+        /* 最后的信 */
+        .letter-section {
+            margin-top: 50px;
+            padding: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            text-align: center;
+        }
+        .letter-text {
+            line-height: 1.8;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+
+        /* 动画关键帧 */
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+        /* 雪花画布 */
+        #snow-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; /* 让点击事件穿透雪花 */
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <audio ref="bgm" src="./assets/bgm.mp3" loop preload="auto"></audio>
+
+    <canvas id="snow-canvas"></canvas>
+
+    <div class="scene-box" v-if="stage === 0" ref="boxScene">
+        <div class="gift-box" @click="openGift">🎁</div>
+        <div class="click-hint">For My Girl, Tap to Open</div>
+    </div>
+
+    <div class="scene-gallery" ref="galleryScene">
+        <div class="photo-card" v-for="(photo, index) in photos" :key="index">
+            <img :src="photo.src" loading="lazy" alt="memory">
+            <p>{{ photo.text }}</p>
+        </div>
+
+        <div class="letter-section">
+            <div class="letter-text">
+                <p>亲爱的，圣诞快乐！🎄</p>
+                <br>
+                <p>这是我们一起度过的第 1 个圣诞节。</p>
+                <p>没想到吧，我虽然平时只对着电脑敲代码，</p>
+                <p>但这次我把对你的想念都写进了循环里。</p>
+                <br>
+                <p>希望能一直陪你看雪，直到永远。</p>
+            </div>
+            <div style="font-size: 0.9rem; opacity: 0.7;">Forever Love, 严庆儿 2025.12.25</div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<script>
+    const { createApp, ref, onMounted, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            const stage = ref(0); // 0: 礼物盒, 1: 照片墙
+            const bgm = ref(null); // 音频DOM引用
+
+            // --- 配置区域：在这里修改你的照片和文案 ---
+            // 建议：照片尽量压缩在 200KB 以内，否则手机加载慢
+            const photos = ref([
+                { src: './assets/p1.jpg' },
+                { src: './assets/p2.jpg' },
+                { src: './assets/p3.jpg' },
+                { src: './assets/p4.jpg' },
+                { src: './assets/p5.jpg' },
+                { src: './assets/p6.jpg' },
+                { src: './assets/p7.jpg' },
+                { src: './assets/p8.jpg' },
+                { src: './assets/p9.jpg' },
+                { src: './assets/p10.jpg' },
+                { src: './assets/p11.jpg' },
+                { src: './assets/p12.jpg' },
+                { src: './assets/p13.jpg' },
+                { src: './assets/p14.jpg' },
+                { src: './assets/p15.jpg' },
+                { src: './assets/p16.jpg' },
+                { src: './assets/p17.jpg' },
+                { src: './assets/p18.jpg' },
+                { src: './assets/p19.jpg' },
+                { src: './assets/p20.jpg' },
+
+                // ... 复制上面的行，继续添加 p4, p5 ...
+                // { src: './assets/p4.jpg', text: '更多回忆...' },
+            ]);
+
+            // 开箱动画逻辑
+            const openGift = () => {
+                // 1. 播放音乐 (浏览器的自动播放策略要求必须由用户交互触发)
+                if(bgm.value) {
+                    bgm.value.play().catch(e => console.log("User interaction needed"));
+                }
+
+                // 2. 爆炸特效
+                confetti({
+                    particleCount: 150,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#ff0000', '#00ff00', '#ffffff', '#ffd700'] // 圣诞配色
+                });
+
+                // 3. 盒子消失动画
+                gsap.to('.gift-box', {
+                    scale: 5,
+                    opacity: 0,
+                    duration: 1,
+                    ease: "power2.in",
+                    onComplete: () => {
+                        stage.value = 1; // 切换 Vue 状态
+                        showGallery();   // 触发相册动画
+                    }
+                });
+
+                gsap.to('.click-hint', { opacity: 0, duration: 0.5 });
+            };
+
+            // 相册进场动画
+            const showGallery = () => {
+                nextTick(() => { // 等待 DOM 渲染完成
+                    const gallery = document.querySelector('.scene-gallery');
+                    gallery.style.display = 'block';
+
+                    // 整体淡入
+                    gsap.to(gallery, { opacity: 1, duration: 1 });
+
+                    // 照片逐个上浮 (Stagger 效果)
+                    gsap.to('.photo-card', {
+                        y: 0,
+                        opacity: 1,
+                        duration: 1,
+                        stagger: 0.3, // 每张卡片间隔 0.3秒
+                        ease: "power3.out"
+                    });
+                });
+            };
+
+            // --- 雪花效果 (纯Canvas实现，不依赖外部大库) ---
+            const initSnow = () => {
+                const canvas = document.getElementById('snow-canvas');
+                const ctx = canvas.getContext('2d');
+                let width = window.innerWidth;
+                let height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+
+                const particles = [];
+                const particleCount = 50; // 雪花数量
+
+                class Particle {
+                    constructor() {
+                        this.x = Math.random() * width;
+                        this.y = Math.random() * height;
+                        this.radius = Math.random() * 3 + 1;
+                        this.speedY = Math.random() * 1 + 0.5;
+                        this.speedX = Math.random() * 0.5 - 0.25;
+                        this.opacity = Math.random();
+                    }
+                    update() {
+                        this.y += this.speedY;
+                        this.x += this.speedX;
+                        if (this.y > height) this.y = 0;
+                        if (this.x > width) this.x = 0;
+                        if (this.x < 0) this.x = width;
+                    }
+                    draw() {
+                        ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                for (let i = 0; i < particleCount; i++) particles.push(new Particle());
+
+                function animate() {
+                    ctx.clearRect(0, 0, width, height);
+                    particles.forEach(p => {
+                        p.update();
+                        p.draw();
+                    });
+                    requestAnimationFrame(animate);
+                }
+                animate();
+
+                // 窗口大小改变时重置
+                window.addEventListener('resize', () => {
+                    width = window.innerWidth;
+                    height = window.innerHeight;
+                    canvas.width = width;
+                    canvas.height = height;
+                });
+            };
+
+            onMounted(() => {
+                initSnow();
+            });
+
+            return { stage, openGift, bgm, photos, boxScene: ref(null) };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
